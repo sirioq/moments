@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Moments Balance</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display:ital@0;1&display=swap');
+
+:root {
+  --bg:#fafaf8; --white:#ffffff; --border:#e8e6e1; --border-focus:#b5a898;
+  --text:#2c2825; --muted:#9a9189; --soft:#f2f0ec;
+  --accent:#f77e9d; --accent-dark:#d45f7f; --accent-bg:#fef0f4; --accent-border:rgba(247,126,157,0.35);
+  --blue:#4a7fc1; --green:#4a9e6e; --red:#c14a4a; --orange:#e07b39; --purple:#7c5cbf;
+  --shadow-sm:0 1px 3px rgba(44,40,37,.08),0 4px 16px rgba(44,40,37,.04);
+  --shadow-md:0 2px 8px rgba(44,40,37,.10),0 8px 24px rgba(44,40,37,.06);
+  --radius:8px; --header-h:54px; --tray-h:100px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;touch-action:none;}
+
+/* ── Header ── */
+header{position:fixed;top:0;left:0;right:0;z-index:30;background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 12px;gap:6px;flex-wrap:wrap;min-height:var(--header-h);}
+@media(max-width:520px){header{min-height:auto;padding:8px 10px;gap:5px;}header h1{font-size:1rem;}.spacer{display:none;}.hbtn{height:30px;padding:0 9px;font-size:.72rem;}}
+.logo{width:30px;height:30px;background:var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+header h1{font-family:'DM Serif Display',serif;font-size:1.15rem;font-weight:400;}
+.spacer{flex:1;}
+.hbtn{display:flex;align-items:center;gap:5px;height:32px;padding:0 12px;border-radius:var(--radius);border:1.5px solid var(--border);background:var(--soft);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:.78rem;font-weight:500;cursor:pointer;transition:all .15s;flex-shrink:0;-webkit-user-select:none;user-select:none;}
+.hbtn svg{width:13px;height:13px;}
+.hbtn:active{background:var(--border);}
+.hbtn.active{background:var(--accent-bg);border-color:var(--accent);color:var(--accent-dark);font-weight:600;}
+.hbtn.green-active{background:#f0faf4;border-color:rgba(74,158,110,.5);color:var(--green);font-weight:600;}
+
+/* level pip indicator */
+.level-pips{display:flex;align-items:center;gap:4px;flex-shrink:0;}
+.pip{width:8px;height:8px;border-radius:50%;background:var(--border);transition:background .3s;}
+.pip.done{background:var(--green);}
+.pip.active{background:var(--accent);}
+.level-label{font-size:.72rem;font-weight:600;color:var(--muted);flex-shrink:0;}
+
+/* ── Canvas ── */
+#canvas-wrap{position:fixed;left:0;right:0;background:var(--white);overflow:hidden;}
+#canvas-wrap::before{content:'';position:absolute;inset:0;background-image:radial-gradient(circle,#d8d4cc 1px,transparent 1px);background-size:24px 24px;pointer-events:none;}
+#sim-canvas{display:block;touch-action:none;position:relative;z-index:6;}
+
+/* ── Banners ── */
+.banner{position:absolute;top:12px;left:50%;transform:translateX(-50%);border-radius:20px;padding:6px 18px;font-size:.8rem;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-sm);opacity:0;transition:opacity .3s;}
+.banner.show{opacity:1;}
+#banner-hint{background:var(--soft);border:1px solid var(--border);color:var(--muted);}
+#banner-drop{background:#f0f5fb;border:1px solid rgba(74,127,193,.4);color:var(--blue);}
+#banner-ok{background:#f0faf4;border:1px solid rgba(74,158,110,.4);color:var(--green);}
+
+
+
+/* ── Tray ── */
+#tray{position:fixed;bottom:0;left:0;right:0;z-index:20;height:var(--tray-h);background:var(--white);border-top:1px solid var(--border);display:flex;align-items:center;padding:0 10px;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+#tray::-webkit-scrollbar{display:none;}
+.tray-label{font-size:.62rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);flex-shrink:0;white-space:nowrap;}
+.token{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:58px;height:76px;padding:0 4px;border-radius:var(--radius);border:1.5px solid var(--border);background:var(--soft);color:var(--muted);font-size:.68rem;font-weight:600;cursor:pointer;flex-shrink:0;transition:transform .12s,box-shadow .12s,border-color .12s,background .12s;-webkit-user-select:none;user-select:none;position:relative;}
+.token-block{width:34px;height:28px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;}
+.token-count{position:absolute;top:3px;right:4px;background:var(--accent);color:#fff;border-radius:10px;font-size:9px;font-weight:700;padding:1px 5px;line-height:1.4;display:none;}
+.token-count.show{display:block;}
+.token.selected{border-color:var(--blue);background:#e8f0fa;color:var(--blue);transform:scale(1.1) translateY(-4px);box-shadow:0 4px 16px rgba(74,127,193,.25);z-index:2;}
+.token.selected::after{content:'';position:absolute;inset:-4px;border:2px solid var(--blue);border-radius:10px;animation:pulse-ring 1.2s ease-out infinite;opacity:0;}
+@keyframes pulse-ring{0%{transform:scale(1);opacity:.5;}100%{transform:scale(1.18);opacity:0;}}
+
+
+
+/* ── Tipped overlay ── */
+#tipped-overlay{position:absolute;inset:0;background:rgba(193,74,74,.08);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:10;}
+#tipped-overlay.show{display:flex;}
+#tipped-overlay .tip-msg{background:var(--white);border:1.5px solid rgba(193,74,74,.35);border-radius:12px;padding:18px 28px;text-align:center;box-shadow:var(--shadow-md);}
+#tipped-overlay .tip-msg h2{font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--red);margin-bottom:4px;}
+#tipped-overlay .tip-msg p{font-size:.82rem;color:var(--muted);margin-bottom:14px;}
+.try-again-btn{display:inline-flex;align-items:center;gap:6px;padding:10px 22px;border-radius:var(--radius);border:1.5px solid var(--accent);background:var(--accent-bg);color:var(--accent-dark);font-family:'DM Sans',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .15s;}
+.try-again-btn:hover{background:var(--accent);color:#fff;}
+
+
+#play-btn.active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent-dark); font-weight: 600; }
+
+#congrats-flash {
+  position:absolute; top:12px; left:50%; transform:translateX(-50%) scale(.85);
+  background:var(--green); color:#fff;
+  border-radius:24px; padding:8px 24px;
+  font-size:1.1rem; font-weight:700;
+  font-family:'DM Serif Display',serif;
+  white-space:nowrap; pointer-events:none;
+  opacity:0; z-index:15;
+  transition: opacity .3s, transform .3s;
+  box-shadow: var(--shadow-md);
+}
+#congrats-flash.show {
+  opacity:1; transform:translateX(-50%) scale(1);
+}
+
+/* ── Guess bar (bottom, ruler stays visible) ── */
+#guess-bar {
+  position:absolute; bottom:0; left:0; right:0;
+  background:var(--white); border-top:1.5px solid rgba(74,158,110,.35);
+  box-shadow: 0 -2px 16px rgba(44,40,37,.08);
+  z-index:15; display:none;
+  transform: translateY(100%);
+  transition: transform .3s cubic-bezier(.32,1,.3,1);
+}
+#guess-bar.show { display:block; transform: translateY(0); }
+#guess-bar-inner { padding:12px 16px 14px; }
+.gb-label { display:block; font-size:.78rem; font-weight:600; color:var(--muted); margin-bottom:8px; }
+.gb-input-row { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+#guess-input {
+  flex:1; height:38px; padding:0 10px;
+  border-radius:var(--radius); border:1.5px solid var(--border);
+  background:var(--soft); color:var(--text);
+  font-family:'DM Sans',sans-serif; font-size:1rem; font-weight:600;
+  outline:none; text-align:center;
+  transition:border-color .15s, background .15s;
+}
+#guess-input:focus { background:var(--white); border-color:var(--border-focus); }
+.gb-unit { font-size:.85rem; font-weight:600; color:var(--muted); flex-shrink:0; }
+.gb-btn {
+  height:38px; padding:0 16px;
+  border-radius:var(--radius); border:1.5px solid var(--blue);
+  background:#f0f5fb; color:var(--blue);
+  font-family:'DM Sans',sans-serif; font-size:.85rem; font-weight:600;
+  cursor:pointer; flex-shrink:0; transition:all .15s;
+}
+.gb-btn:active { background:var(--blue); color:#fff; }
+#guess-feedback {
+  font-size:.82rem; font-weight:600; min-height:18px; margin-bottom:8px;
+}
+#guess-feedback.correct { color:var(--green); }
+#guess-feedback.wrong   { color:var(--red); }
+.gb-btns { display:flex; gap:8px; }
+.gb-next {
+  flex:1; padding:8px;
+  border-radius:var(--radius); border:1.5px solid var(--border);
+  background:var(--soft); color:var(--muted);
+  font-family:'DM Sans',sans-serif; font-size:.8rem; font-weight:500;
+  cursor:pointer; transition:all .15s;
+}
+.gb-next:active { background:var(--border); }
+.gb-next.primary {
+  background:var(--accent-bg); border-color:var(--accent);
+  color:var(--accent-dark); font-weight:600;
+}
+.gb-next.primary:active { background:var(--accent); color:#fff; }
+
+/* level complete splash */
+#level-splash{position:absolute;inset:0;background:rgba(74,158,110,.12);display:none;align-items:center;justify-content:center;z-index:12;}
+#level-splash.show{display:flex;}
+.splash-card{background:var(--white);border:1.5px solid rgba(74,158,110,.4);border-radius:14px;padding:28px 32px;text-align:center;box-shadow:var(--shadow-md);max-width:300px;width:90%;}
+.splash-card .big{font-size:2.8rem;margin-bottom:8px;}
+.splash-card h2{font-family:'DM Serif Display',serif;font-size:1.5rem;color:var(--green);margin-bottom:6px;}
+.splash-card p{font-size:.84rem;color:var(--muted);line-height:1.55;margin-bottom:18px;}
+.splash-card .next-btn{display:inline-flex;align-items:center;gap:6px;padding:11px 26px;border-radius:var(--radius);border:1.5px solid var(--green);background:#f0faf4;color:var(--green);font-family:'DM Sans',sans-serif;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .15s;}
+.splash-card .next-btn:hover{background:var(--green);color:#fff;}
+
+/* all done */
+#done-overlay{position:absolute;inset:0;background:rgba(247,126,157,.08);display:none;align-items:center;justify-content:center;z-index:13;}
+#done-overlay.show{display:flex;}
+.done-card{background:var(--white);border:1.5px solid var(--accent-border);border-radius:14px;padding:28px 32px;text-align:center;box-shadow:var(--shadow-md);max-width:300px;width:90%;}
+.done-card .big{font-size:2.8rem;margin-bottom:8px;}
+.done-card h2{font-family:'DM Serif Display',serif;font-size:1.5rem;color:var(--accent-dark);margin-bottom:6px;}
+.done-card p{font-size:.84rem;color:var(--muted);line-height:1.55;margin-bottom:18px;}
+.done-card button{display:inline-flex;align-items:center;gap:6px;padding:11px 26px;border-radius:var(--radius);border:1.5px solid var(--accent);background:var(--accent-bg);color:var(--accent-dark);font-family:'DM Sans',sans-serif;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .15s;}
+.done-card button:hover{background:var(--accent);color:#fff;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚖</div>
+  <h1>Moments Balance</h1>
+  <div class="spacer"></div>
+  <div class="level-label" id="level-label">Level 1</div>
+  <div class="level-pips" id="level-pips"></div>
+  <button class="hbtn" id="reset-btn" onclick="resetRuler()" title="Re-centre ruler">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 8a6 6 0 1 0 6-6V.5L4 3l4 2.5V4a4 4 0 1 1-4 4H2z"/></svg>
+  </button>
+  <button class="hbtn active" id="play-btn" onclick="togglePlay()">
+    <svg viewBox="0 0 16 16" fill="currentColor"><path id="play-icon" d="M4 3l10 5-10 5z"/></svg>
+    <span id="play-label">Release</span>
+  </button>
+</header>
+
+<div id="canvas-wrap">
+  <canvas id="sim-canvas"></canvas>
+  <div class="banner" id="banner-hint">Tap a weight below, then tap where to place it on the ruler</div>
+  <div class="banner" id="banner-drop"></div>
+  <div class="banner" id="banner-ok"></div>
+
+
+
+  <div id="tipped-overlay">
+    <div class="tip-msg">
+      <h2>Ruler tipped!</h2>
+      <p>Too much moment on one side.<br>Try a different combination.</p>
+      <button class="try-again-btn" onclick="tryAgain()">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8a6 6 0 1 0 6-6V.5L4 3l4 2.5V4a4 4 0 1 1-4 4H2z"/></svg>
+        Try again
+      </button>
+    </div>
+  </div>
+
+  <!-- congrats flash — brief, top of screen, auto-dismisses -->
+  <div id="congrats-flash">🎉 Balanced!</div>
+
+  <!-- guess bar — slides up from bottom, ruler visible above -->
+  <div id="guess-bar">
+    <div id="guess-bar-inner">
+      <span class="gb-label">What is the mystery weight?</span>
+      <div class="gb-input-row">
+        <input id="guess-input" type="number" min="0" step="any" placeholder="0" inputmode="decimal">
+        <span class="gb-unit">N</span>
+        <button class="gb-btn" onclick="checkGuess()">Check</button>
+      </div>
+      <div id="guess-feedback"></div>
+      <div class="gb-btns">
+        <button class="gb-next" onclick="closeCongratsKeep()">Keep exploring</button>
+        <button class="gb-next primary" id="next-puzzle-btn" onclick="nextPuzzle()">Next puzzle</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="level-splash">
+    <div class="splash-card">
+      <div class="big">⭐</div>
+      <h2 id="splash-title">Level complete!</h2>
+      <p id="splash-desc">Ready for something harder?</p>
+      <button class="next-btn" onclick="startNextLevel()">
+        Next level
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l6 5-6 5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="done-overlay">
+    <div class="done-card">
+      <div class="big">🏆</div>
+      <h2>All done!</h2>
+      <p>You've worked through all the levels. You're a moments master!</p>
+      <button onclick="restartAll()">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8a6 6 0 1 0 6-6V.5L4 3l4 2.5V4a4 4 0 1 1-4 4H2z"/></svg>
+        Start again
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="tray">
+  <div class="tray-label">1. Pick weight</div>
+</div>
+
+
+<script>
+const { Engine, Bodies, Body, World, Composite, Constraint } = Matter;
+
+const canvasEl   = document.getElementById('sim-canvas');
+const canvasWrap = document.getElementById('canvas-wrap');
+const ctx        = canvasEl.getContext('2d');
+
+function layoutAll() {
+  const headerH = document.querySelector('header').getBoundingClientRect().height;
+  const trayH   = document.getElementById('tray').getBoundingClientRect().height;
+  canvasWrap.style.top    = headerH + 'px';
+  canvasWrap.style.bottom = trayH + 'px';
+  canvasEl.width  = canvasWrap.clientWidth;
+  canvasEl.height = canvasWrap.clientHeight;
+}
+layoutAll();
+window.addEventListener('resize', () => { layoutAll(); rebuildScene(); });
+
+const engine = Engine.create({ gravity: { x:0, y:1, scale:0.0002 } });
+const world  = engine.world;
+
+// ══════════════════════════════════════════
+//  PUZZLE GENERATION  (work backwards from solution)
+// ══════════════════════════════════════════
+
+function pickFrom(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+
+// Moment arm = distance from pivot in cm
+function armCm(absCm) { return Math.abs(absCm - PIVOT_CM); }
+
+// All N values in the current level's tray
+function trayNs() { return MASSES.map(m => parseFloat(m.label)); }
+
+// Generate a level-1 puzzle: mystery balanced by EXACTLY ONE weight
+// Solution must use a DIFFERENT N value OR a different distance than mystery
+function genLevel1() {
+  const Ns = trayNs();
+  for (let attempt = 0; attempt < 300; attempt++) {
+    // Pick mystery: position and weight — not in tray to avoid trivial mirror
+    const mPos = pickFrom(LEFT_POSITIONS);   // absolute cm
+    const mArm = armCm(mPos);               // cm from pivot
+    const mN   = pickFrom([3,4,6,7,8,9,12,15,18]); // N values NOT in tray
+    const target = mN * mArm;               // N cm clockwise needed
+
+    // Find all single-weight solutions using tray weights at right positions
+    const sols = [];
+    for (const wN of Ns)
+      for (const wPos of RIGHT_POSITIONS) {
+        const wArm = armCm(wPos);
+        if (Math.abs(wN * wArm - target) < 0.01) sols.push({wN, wPos});
+      }
+
+    // Need exactly one solution (or a small set — not zero, not trivially many)
+    if (sols.length >= 1 && sols.length <= 3) {
+      return { mysteryN: mN, mysteryDistCm: mPos };
+    }
+  }
+  return null;
+}
+
+// Generate level-2 puzzle: needs EXACTLY TWO weights, no single-weight solution
+function genLevel2() {
+  const Ns = trayNs();
+  for (let attempt = 0; attempt < 500; attempt++) {
+    const mPos = pickFrom(LEFT_POSITIONS);
+    const mArm = armCm(mPos);
+    const mN   = pickFrom([5,8,10,12,15,20,24,30]);
+    const target = mN * mArm;
+
+    // Confirm no single-weight solution
+    const singleOk = Ns.some(wN => RIGHT_POSITIONS.some(wPos => Math.abs(wN*armCm(wPos)-target)<0.01));
+    if (singleOk) continue;
+
+    // Find at least one 2-weight solution
+    let found = false;
+    outer: for (const wN1 of Ns)
+      for (const wPos1 of RIGHT_POSITIONS)
+        for (const wN2 of Ns)
+          for (const wPos2 of RIGHT_POSITIONS)
+            if (wPos1 !== wPos2 || wN1 !== wN2) {
+              if (Math.abs(wN1*armCm(wPos1) + wN2*armCm(wPos2) - target) < 0.01) {
+                found = true; break outer;
+              }
+            }
+    if (found) return { mysteryN: mN, mysteryDistCm: mPos };
+  }
+  return null;
+}
+
+// Generate level-3 puzzle: needs 2-3 weights, no single-weight solution
+function genLevel3() {
+  const Ns = trayNs();
+  for (let attempt = 0; attempt < 500; attempt++) {
+    const mPos = pickFrom(LEFT_POSITIONS);
+    const mArm = armCm(mPos);
+    const mN   = pickFrom([10,15,20,25,30,40,50]);
+    const target = mN * mArm;
+
+    const singleOk = Ns.some(wN => RIGHT_POSITIONS.some(wPos => Math.abs(wN*armCm(wPos)-target)<0.01));
+    if (singleOk) continue;
+
+    // Find at least one 2 or 3 weight solution
+    let found = false;
+    outer: for (const wN1 of Ns)
+      for (const wPos1 of RIGHT_POSITIONS) {
+        const r1 = target - wN1*armCm(wPos1);
+        if (r1 <= 0) continue;
+        for (const wN2 of Ns)
+          for (const wPos2 of RIGHT_POSITIONS)
+            if (wPos2 !== wPos1) {
+              if (Math.abs(r1 - wN2*armCm(wPos2)) < 0.01) { found=true; break outer; }
+              const r2 = r1 - wN2*armCm(wPos2);
+              if (r2 > 0) for (const wN3 of Ns)
+                for (const wPos3 of RIGHT_POSITIONS)
+                  if (wPos3!==wPos1&&wPos3!==wPos2&&Math.abs(r2-wN3*armCm(wPos3))<0.01){found=true;break outer;}
+            }
+      }
+    if (found) return { mysteryN: mN, mysteryDistCm: mPos };
+  }
+  return null;
+}
+
+// Generate level-4 puzzle: needs 2-3 weights, larger values
+function genLevel4() {
+  const Ns = trayNs();
+  for (let attempt = 0; attempt < 500; attempt++) {
+    const mPos = pickFrom([10,15,20,25,30,35,40,45]);
+    const mArm = armCm(mPos);
+    const mN   = pickFrom([20,30,40,50,60,75,100]);
+    const target = mN * mArm;
+
+    const singleOk = Ns.some(wN => RIGHT_POSITIONS.some(wPos => Math.abs(wN*armCm(wPos)-target)<0.01));
+    if (singleOk) continue;
+
+    let found = false;
+    outer: for (const wN1 of Ns)
+      for (const wPos1 of RIGHT_POSITIONS) {
+        const r1 = target - wN1*armCm(wPos1);
+        if (r1 <= 0) continue;
+        for (const wN2 of Ns)
+          for (const wPos2 of RIGHT_POSITIONS)
+            if (wPos2!==wPos1) {
+              if (Math.abs(r1-wN2*armCm(wPos2))<0.01){found=true;break outer;}
+              const r2=r1-wN2*armCm(wPos2);
+              if (r2>0) for (const wN3 of Ns)
+                for (const wPos3 of RIGHT_POSITIONS)
+                  if (wPos3!==wPos1&&wPos3!==wPos2&&Math.abs(r2-wN3*armCm(wPos3))<0.01){found=true;break outer;}
+            }
+      }
+    if (found) return { mysteryN: mN, mysteryDistCm: mPos };
+  }
+  return null;
+}
+
+const WEIGHTS_AVAIL = [1,2,5,10,20,50];
+const DIST_OPTIONS  = [55,60,65,70,75,80,85,90];
+
+const LEVEL_DEFS = [
+  { num:1, name:'One weight',          desc:'Find a single weight that balances the ruler.', puzzlesNeeded:3, generate: genLevel1 },
+  { num:2, name:'Two weights',         desc:'You\'ll need two weights this time.',            puzzlesNeeded:3, generate: genLevel2 },
+  { num:3, name:'Two or three weights',desc:'Harder combinations ahead.',                     puzzlesNeeded:3, generate: genLevel3 },
+  { num:4, name:'Expert',              desc:'Larger weights and trickier distances.',          puzzlesNeeded:3, generate: genLevel4 },
+];
+
+// ══════════════════════════════════════════
+//  PUZZLE STATE
+// ══════════════════════════════════════════
+let currentLevel    = 0;   // index into LEVEL_DEFS
+let puzzlesDone     = 0;   // correct puzzles solved this level
+let totalSolved     = 0;   // across all levels
+
+// ── Current puzzle ──────────────────────────
+let mysteryN        = 10;
+let mysteryDistCm   = 20;
+let mysteryKg       = mysteryN / 9.8;
+let revealed        = false;
+
+// ── Physics / interaction state ─────────────
+const RULER_H   = 14;
+const WGT_SZ    = 30;
+const WGT_GAP   = 5;
+const TIP_ANGLE = 0.44;
+const PHYS_MASS_SCALE = 9.8 / 0.2;
+let RULER_LEN = 500, CM_TO_PX = 5;
+
+// Ruler runs 0-100 cm, pivot at 50 cm
+// Mystery hangs left of pivot (0–49 cm), student weights hang right (51–100 cm)
+// distCm values are ABSOLUTE ruler positions (0–100)
+// Local physics offset = (distCm - 50) * CM_TO_PX
+
+const PIVOT_CM = 50;   // pivot is at 50 cm mark
+
+// Weight tokens per level — different sets to vary challenge
+const LEVEL_MASSES = [
+  // Level 1 — small weights only
+  [{label:'1 N', kg:1/9.8, color:'#4a7fc1'},
+   {label:'2 N', kg:2/9.8, color:'#4a9e6e'},
+   {label:'5 N', kg:5/9.8, color:'#e07b39'},
+   {label:'10 N',kg:10/9.8,color:'#7c5cbf'}],
+  // Level 2 — medium range
+  [{label:'2 N', kg:2/9.8, color:'#4a9e6e'},
+   {label:'5 N', kg:5/9.8, color:'#e07b39'},
+   {label:'10 N',kg:10/9.8,color:'#7c5cbf'},
+   {label:'20 N',kg:20/9.8,color:'#c14a4a'}],
+  // Level 3 — wider range
+  [{label:'2 N', kg:2/9.8, color:'#4a9e6e'},
+   {label:'5 N', kg:5/9.8, color:'#e07b39'},
+   {label:'10 N',kg:10/9.8,color:'#7c5cbf'},
+   {label:'20 N',kg:20/9.8,color:'#c14a4a'},
+   {label:'50 N',kg:50/9.8,color:'#f77e9d'}],
+  // Level 4 — full range
+  [{label:'5 N', kg:5/9.8, color:'#e07b39'},
+   {label:'10 N',kg:10/9.8,color:'#7c5cbf'},
+   {label:'20 N',kg:20/9.8,color:'#c14a4a'},
+   {label:'50 N',kg:50/9.8,color:'#f77e9d'}],
+];
+
+// Current tray masses (set per level)
+let MASSES = LEVEL_MASSES[0];
+
+// Available cm positions for weights on RIGHT side of ruler (absolute)
+const RIGHT_POSITIONS = [55,60,65,70,75,80,85,90]; // cm
+const LEFT_POSITIONS  = [10,15,20,25,30,35,40,45]; // cm (for mystery)
+
+let running=false, tipped=false;
+let congratsShown=false, balancedFrames=0;
+let placedMasses=[], rulerBody=null, massBodyMap=new Map();
+let selectedToken=null;
+
+// ══════════════════════════════════════════
+//  PUZZLE GENERATION
+// ══════════════════════════════════════════
+function generatePuzzle() {
+  const def = LEVEL_DEFS[currentLevel];
+  MASSES = LEVEL_MASSES[currentLevel];
+  buildTray(); // rebuild tray with correct weights for this level
+  let p = null;
+  for (let i=0; i<50 && !p; i++) p = def.generate();
+  if (!p) p = { mysteryN:10, mysteryDistCm:30 };
+  mysteryN      = p.mysteryN;
+  mysteryDistCm = p.mysteryDistCm;
+  mysteryKg     = mysteryN / 9.8;
+}
+
+// ══════════════════════════════════════════
+//  LEVEL UI
+// ══════════════════════════════════════════
+const PUZZLES_PER_LEVEL = 3;
+
+function updateLevelUI() {
+  const def = LEVEL_DEFS[currentLevel];
+  document.getElementById('level-label').textContent = `Level ${def.num}`;
+  const pips = document.getElementById('level-pips');
+  pips.innerHTML = '';
+  for (let i=0; i<PUZZLES_PER_LEVEL; i++) {
+    const d = document.createElement('div');
+    d.className = 'pip' + (i < puzzlesDone ? ' done' : i===puzzlesDone ? ' active' : '');
+    pips.appendChild(d);
+  }
+  // Next puzzle button label
+  const isLastPuzzle = puzzlesDone >= PUZZLES_PER_LEVEL - 1;
+  const isLastLevel  = currentLevel >= LEVEL_DEFS.length - 1;
+  const nextBtn = document.getElementById('next-puzzle-btn');
+  if (nextBtn) {
+    if (isLastPuzzle && isLastLevel) nextBtn.textContent = 'Finish';
+    else if (isLastPuzzle)           nextBtn.textContent = 'Next level';
+    else                             nextBtn.textContent = 'Next puzzle';
+  }
+}
+
+function buildPips() { updateLevelUI(); }
+
+// ══════════════════════════════════════════
+//  TRAY
+// ══════════════════════════════════════════
+function buildTray() {
+  const tray = document.getElementById('tray');
+  tray.querySelectorAll('.token').forEach(t=>t.remove());
+  MASSES.forEach((m,i)=>{
+    const el=document.createElement('div');
+    el.className='token'; el.dataset.idx=i;
+    el.innerHTML=`<div class="token-block" style="background:${m.color}">${m.label}</div><span>${m.label}</span><span class="token-count" id="tc-${i}">0</span>`;
+    el.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();onTokenTap(i);});
+    el.addEventListener('mousedown',e=>{e.preventDefault();onTokenTap(i);});
+    tray.appendChild(el);
+  });
+}
+
+function onTokenTap(idx) {
+  if (selectedToken===idx) {
+    selectedToken=null; highlightTray(-1);
+    showBanner('banner-hint','Tap a weight below, then tap where to place it on the ruler');
+    updateTrayLabel('1. Pick weight'); return;
+  }
+  selectedToken=idx; highlightTray(idx);
+  showBanner('banner-drop',`${MASSES[idx].label} selected — tap the right side of the ruler`);
+  updateTrayLabel('2. Tap the ruler →');
+}
+function updateTrayLabel(t) { const el=document.querySelector('.tray-label'); if(el) el.textContent=t; }
+function highlightTray(idx) { document.querySelectorAll('.token').forEach((el,i)=>el.classList.toggle('selected',i===idx)); }
+function updateTokenCounts() {
+  MASSES.forEach((_,i)=>{
+    const c=placedMasses.filter(p=>p.massIdx===i).length;
+    const el=document.getElementById('tc-'+i);
+    if(el){el.textContent=c;el.classList.toggle('show',c>0);}
+  });
+}
+
+// ══════════════════════════════════════════
+//  CANVAS INTERACTION
+// ══════════════════════════════════════════
+function onCanvasTap(clientX, clientY) {
+  const rect=canvasWrap.getBoundingClientRect();
+  const cx=clientX-rect.left, cy=clientY-rect.top;
+  if (!rulerBody) return;
+  const angle=rulerBody.angle, pivotX=canvasEl.width/2, pivotY=canvasEl.height*0.50;
+  const offY=-RULER_H/2-WGT_SZ/2-WGT_GAP;
+  const cos=Math.cos(angle), sin=Math.sin(angle);
+
+  // Tap existing mass to remove
+  for (let i=placedMasses.length-1;i>=0;i--) {
+    const m=placedMasses[i];
+    const lx=(m.distCm-PIVOT_CM)*CM_TO_PX;
+    const wx=pivotX+lx*cos-offY*sin, wy=pivotY+lx*sin+offY*cos;
+    if (Math.hypot(cx-wx,cy-wy)<28) {
+      const removed=placedMasses.splice(i,1)[0];
+      removeWeightBody(removed.id);
+      congratsShown=false; balancedFrames=0;
+      document.getElementById('congrats-flash').classList.remove('show');
+      document.getElementById('guess-bar').classList.remove('show');
+      pauseSim(); updateUI(); updateTokenCounts();
+      tipped=false; document.getElementById('tipped-overlay').classList.remove('show');
+      if (selectedToken!==null) {
+        showBanner('banner-drop',`${MASSES[selectedToken].label} selected — tap the right side of the ruler`);
+      } else { showBanner('banner-hint','Tap a weight below, then tap where to place it on the ruler'); updateTrayLabel('1. Pick weight'); }
+      return;
+    }
+  }
+  if (selectedToken===null) return;
+  const localX=getRulerLocalX(cx,cy);
+  const absCm = localXToAbsCm(localX);
+  if (absCm <= PIVOT_CM) { showBanner('banner-drop','Place weights on the RIGHT side of the ruler →'); return; }
+  // Snap to nearest 5 cm, right-side positions only
+  let distCm = Math.round(absCm / 5) * 5;
+  distCm = Math.max(55, Math.min(95, distCm));
+  dropMass(selectedToken, distCm);
+  showBanner('banner-drop',`${MASSES[selectedToken].label} placed at ${distCm} cm — tap again or pick another weight`);
+}
+
+// ══════════════════════════════════════════
+//  CANVAS POINTER — tap to place/remove, drag to slide
+// ══════════════════════════════════════════
+let dragMassIdx   = null;   // index into placedMasses being dragged
+let dragStartX    = 0;
+let dragStartY    = 0;
+let isDragging    = false;
+const DRAG_THRESHOLD = 8;   // px movement before it counts as a drag
+
+function getCanvasXY(clientX, clientY) {
+  const rect = canvasWrap.getBoundingClientRect();
+  return { cx: clientX - rect.left, cy: clientY - rect.top };
+}
+
+function getRulerLocalX(cx, cy) {
+  const pivotX=canvasEl.width/2, pivotY=canvasEl.height*0.50;
+  const angle=rulerBody ? rulerBody.angle : 0;
+  return (cx-pivotX)*Math.cos(angle)+(cy-pivotY)*Math.sin(angle);
+}
+
+function localXToAbsCm(localX) {
+  // Convert ruler-local px offset to absolute cm position
+  return PIVOT_CM + localX / CM_TO_PX;
+}
+
+function hitTestMass(cx, cy) {
+  if (!rulerBody) return -1;
+  const angle=rulerBody.angle, pivotX=canvasEl.width/2, pivotY=canvasEl.height*0.50;
+  const offY=-RULER_H/2-WGT_SZ/2-WGT_GAP;
+  const cos=Math.cos(angle), sin=Math.sin(angle);
+  for (let i=placedMasses.length-1;i>=0;i--) {
+    const lx=(placedMasses[i].distCm-PIVOT_CM)*CM_TO_PX;
+    const wx=pivotX+lx*cos-offY*sin, wy=pivotY+lx*sin+offY*cos;
+    if (Math.hypot(cx-wx,cy-wy)<28) return i;
+  }
+  return -1;
+}
+
+let playBtnHit = false;
+
+function onPointerDown(clientX, clientY) {
+  const { cx, cy } = getCanvasXY(clientX, clientY);
+
+  // Hit-test the drawn Release/Pause button
+  const pivotX = canvasEl.width / 2;
+  const pivotY = canvasEl.height * 0.50;
+  const btnCx = pivotX, btnCy = pivotY + 80;
+  if (cx >= btnCx - 55 && cx <= btnCx + 55 && cy >= btnCy - 18 && cy <= btnCy + 18) {
+    togglePlay();
+    playBtnHit = true;
+    return;
+  }
+
+  playBtnHit = false;
+  dragStartX = cx; dragStartY = cy; isDragging = false;
+  // Check if pressing on an existing placed mass
+  dragMassIdx = hitTestMass(cx, cy);
+}
+
+function onPointerMove(clientX, clientY) {
+  const { cx, cy } = getCanvasXY(clientX, clientY);
+  if (dragMassIdx === null) return;
+  const dx = cx - dragStartX, dy = cy - dragStartY;
+  if (!isDragging && Math.hypot(dx, dy) > DRAG_THRESHOLD) {
+    isDragging = true;
+    congratsShown = false; balancedFrames = 0;
+    document.getElementById('congrats-flash').classList.remove('show');
+    document.getElementById('guess-bar').classList.remove('show');
+  }
+  if (!isDragging) return;
+  const localX = getRulerLocalX(cx, cy);
+  const absCm  = localXToAbsCm(localX);
+  let distCm   = Math.round(absCm / 5) * 5;
+  distCm = Math.max(55, Math.min(95, distCm));
+  const m = placedMasses[dragMassIdx];
+  if (distCm !== m.distCm) {
+    m.distCm = distCm;
+    rebuildConstraintForMass(m);
+    updateUI();
+  }
+}
+
+function onPointerUp(clientX, clientY) {
+  if (playBtnHit) { playBtnHit = false; dragMassIdx = null; isDragging = false; return; }
+  const { cx, cy } = getCanvasXY(clientX, clientY);
+  if (isDragging) {
+    // Finished dragging — snap is already applied
+    isDragging = false;
+    dragMassIdx = null;
+    const m = placedMasses[dragMassIdx]; // may be null now, that's fine
+    updateTokenCounts();
+    return;
+  }
+  // It was a tap — handle place / remove
+  dragMassIdx = null;
+  onCanvasTap(clientX, clientY);
+}
+
+function rebuildConstraintForMass(entry) {
+  const b=massBodyMap.get(entry.id); if(!b) return;
+  const offY=-RULER_H/2-WGT_SZ/2-WGT_GAP;
+  const dx=(entry.distCm-PIVOT_CM)*CM_TO_PX;
+  Composite.allConstraints(world).forEach(c=>{
+    if((c.bodyA===rulerBody&&c.bodyB===b)||(c.bodyA===b&&c.bodyB===rulerBody)) World.remove(world,c);
+  });
+  World.add(world,Constraint.create({bodyA:rulerBody,pointA:{x:dx,y:offY},bodyB:b,pointB:{x:0,y:0},stiffness:1,length:0}));
+}
+
+// Unified touch + mouse events
+canvasEl.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (e.touches.length > 0) onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: false });
+
+canvasEl.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (e.touches.length > 0) onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: false });
+
+canvasEl.addEventListener('touchend', e => {
+  e.preventDefault();
+  if (e.changedTouches.length > 0) onPointerUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+}, { passive: false });
+
+canvasEl.addEventListener('mousedown', e => onPointerDown(e.clientX, e.clientY));
+canvasEl.addEventListener('mousemove', e => { if (dragMassIdx !== null) onPointerMove(e.clientX, e.clientY); });
+canvasEl.addEventListener('mouseup',   e => onPointerUp(e.clientX, e.clientY));
+
+// Desktop ghost removed — no cursor weight on desktop
+
+
+
+// ══════════════════════════════════════════
+//  MASS PLACEMENT
+// ══════════════════════════════════════════
+function dropMass(idx, distCm) {
+  if (placedMasses.length>=6){showBanner('banner-hint','Maximum 6 weights on the ruler');return;}
+  const m=MASSES[idx];
+  const N=parseFloat(m.label);
+  const id=Date.now()+Math.random();
+  const entry={id,massIdx:idx,kg:m.kg,N,distCm,color:m.color,label:m.label};
+  placedMasses.push(entry);
+  addWeightBody(entry);
+  congratsShown=false; balancedFrames=0;
+  document.getElementById('congrats-flash').classList.remove('show');
+  document.getElementById('guess-bar').classList.remove('show');
+  pauseSim(); updateUI(); hideBanner('banner-hint'); updateTokenCounts();
+}
+
+function tryAgain() {
+  // Keep placedMasses — student adjusts from where they were
+  tipped=false; congratsShown=false; balancedFrames=0;
+  selectedToken=null; highlightTray(-1);
+  document.getElementById('tipped-overlay').classList.remove('show');
+  document.getElementById('congrats-flash').classList.remove('show');
+  document.getElementById('guess-bar').classList.remove('show');
+  rebuildScene(); // resets ruler to horizontal, re-adds existing placedMasses
+  pauseSim(); updateUI(); updateTokenCounts();
+  showBanner('banner-hint','Ruler reset — slide the weights to adjust');
+}
+
+// ══════════════════════════════════════════
+//  SCENE BUILDING
+// ══════════════════════════════════════════
+function rebuildScene() {
+  World.clear(world,false); Engine.clear(engine);
+  massBodyMap.clear(); rulerBody=null; tipped=false;
+  const W=canvasEl.width, H=canvasEl.height;
+  RULER_LEN=Math.max(280,Math.min(500,Math.floor(W*0.88)));
+  CM_TO_PX=RULER_LEN/100;
+  const pivotX=W/2, rulerY=H*0.50;
+
+  rulerBody=Bodies.rectangle(pivotX,rulerY,RULER_LEN,RULER_H,{friction:0,frictionAir:0.4,restitution:0,label:'ruler',collisionFilter:{mask:0}});
+  rulerBody.frictionAngular=0.9995;
+  Body.setMass(rulerBody,2);
+  World.add(world,rulerBody);
+  World.add(world,Constraint.create({pointA:{x:pivotX,y:rulerY},bodyB:rulerBody,pointB:{x:0,y:0},stiffness:1,length:0}));
+  World.add(world,Bodies.rectangle(pivotX,rulerY+180,W+100,20,{isStatic:true,friction:.1,restitution:0,label:'ground'}));
+  addMysteryBody(pivotX,rulerY);
+  placedMasses.forEach(m=>addWeightBody(m));
+}
+
+function addMysteryBody(pivotX,rulerY) {
+  const dx=(mysteryDistCm-PIVOT_CM)*CM_TO_PX; // negative (left of pivot)
+  const offY=-RULER_H/2-WGT_SZ/2-WGT_GAP;
+  const b=Bodies.rectangle(pivotX+dx,rulerY+offY,WGT_SZ+6,WGT_SZ+6,{isStatic:false,friction:.8,restitution:0,label:'mystery',collisionFilter:{mask:0}});
+  Body.setMass(b,mysteryKg*PHYS_MASS_SCALE); b._color='#2c2825';
+  World.add(world,b);
+  World.add(world,Constraint.create({bodyA:rulerBody,pointA:{x:dx,y:offY},bodyB:b,pointB:{x:0,y:0},stiffness:1,length:0}));
+  massBodyMap.set('mystery',b);
+}
+
+function addWeightBody(entry) {
+  const dx=(entry.distCm-PIVOT_CM)*CM_TO_PX; // positive (right of pivot)
+  const offY=-RULER_H/2-WGT_SZ/2-WGT_GAP;
+  const b=Bodies.rectangle(canvasEl.width/2+dx,canvasEl.height*0.50+offY,WGT_SZ,WGT_SZ,{isStatic:false,friction:.8,restitution:0,label:'weight',collisionFilter:{mask:0}});
+  Body.setMass(b,entry.kg*PHYS_MASS_SCALE); b._color=entry.color;
+  World.add(world,b);
+  World.add(world,Constraint.create({bodyA:rulerBody,pointA:{x:dx,y:offY},bodyB:b,pointB:{x:0,y:0},stiffness:1,length:0}));
+  massBodyMap.set(entry.id,b);
+}
+
+function removeWeightBody(id) {
+  const b=massBodyMap.get(id); if(!b) return;
+  Composite.allConstraints(world).forEach(c=>{if(c.bodyA===b||c.bodyB===b)World.remove(world,c);});
+  World.remove(world,b); massBodyMap.delete(id);
+}
+
+// ══════════════════════════════════════════
+//  MOMENTS MATHS
+// ══════════════════════════════════════════
+const G=9.8;
+function getMoments() {
+  const acw = mysteryN * Math.abs(mysteryDistCm - PIVOT_CM);
+  const cw  = placedMasses.reduce((s,m) => s + m.N * Math.abs(m.distCm - PIVOT_CM), 0);
+  const balanced = Math.abs(cw-acw) < 0.5 && placedMasses.length > 0;
+  return {acw, cw, balanced};
+}
+
+// ══════════════════════════════════════════
+//  UI
+// ══════════════════════════════════════════
+function updateUI() { /* working panel removed */ }
+
+const banners=['banner-hint','banner-drop','banner-ok'];
+function showBanner(id,text){banners.forEach(b=>{if(b!==id)document.getElementById(b).classList.remove('show');});const el=document.getElementById(id);if(text)el.textContent=text;el.classList.add('show');}
+function hideBanner(id){document.getElementById(id).classList.remove('show');}
+
+// ══════════════════════════════════════════
+//  PLAY / PAUSE
+// ══════════════════════════════════════════
+function setRunning(val){
+  running=val;
+  const btn=document.getElementById('play-btn');
+  const icon=document.getElementById('play-icon');
+  const label=document.getElementById('play-label');
+  if(running){
+    label.textContent='Pause';
+    icon.setAttribute('d','M4 3h3v10H4zM9 3h3v10H9z');
+    btn.classList.add('active');
+  } else {
+    label.textContent='Release';
+    icon.setAttribute('d','M4 3l10 5-10 5z');
+    btn.classList.remove('active');
+    if(rulerBody){ Body.setVelocity(rulerBody,{x:0,y:0}); Body.setAngularVelocity(rulerBody,0); }
+  }
+}
+function togglePlay(){ setRunning(!running); }
+function pauseSim()  { setRunning(false); }
+
+function resetRuler() {
+  // Re-centre ruler without clearing masses
+  if (rulerBody) {
+    Body.setAngle(rulerBody, 0);
+    Body.setVelocity(rulerBody, {x:0, y:0});
+    Body.setAngularVelocity(rulerBody, 0);
+  }
+  tipped = false;
+  document.getElementById('tipped-overlay').classList.remove('show');
+  pauseSim();
+}
+
+// ══════════════════════════════════════════
+//  CONGRATULATIONS
+// ══════════════════════════════════════════
+function showCongratsOverlay(){
+  // Step 1: flash the banner briefly
+  const flash = document.getElementById('congrats-flash');
+  flash.classList.add('show');
+  // Step 2: after 1.6s, hide flash and slide up the guess bar
+  setTimeout(()=>{
+    flash.classList.remove('show');
+    setTimeout(()=>showGuessBar(), 300);
+  }, 1600);
+}
+
+function showGuessBar(){
+  document.getElementById('guess-input').value='';
+  document.getElementById('guess-feedback').textContent='';
+  document.getElementById('guess-feedback').className='';
+  updateLevelUI();
+  document.getElementById('guess-bar').classList.add('show');
+}
+
+function checkGuess(){
+  const raw=parseFloat(document.getElementById('guess-input').value);
+  const fb=document.getElementById('guess-feedback');
+  if(isNaN(raw)||raw<=0){fb.textContent='Please enter a number.';fb.className='wrong';return;}
+  const tol=Math.max(0.5, mysteryN*0.05);
+  if(Math.abs(raw-mysteryN)<=tol){
+    fb.textContent=`✓ Correct! W = ${mysteryN} N`;
+    fb.className='correct';
+    revealed = true;       // show the mystery weight's true label
+    fireConfetti();
+  } else if(raw<mysteryN){
+    fb.textContent='Too low — try again.';
+    fb.className='wrong';
+  } else {
+    fb.textContent='Too high — try again.';
+    fb.className='wrong';
+  }
+}
+
+function nextPuzzle(){
+  document.getElementById('guess-bar').classList.remove('show');
+  puzzlesDone++;
+  if(puzzlesDone>=PUZZLES_PER_LEVEL){
+    if(currentLevel>=LEVEL_DEFS.length-1){
+      document.getElementById('done-overlay').classList.add('show');
+    } else {
+      showLevelSplash();
+    }
+  } else {
+    startNewPuzzle();
+  }
+}
+
+function closeCongratsKeep(){
+  document.getElementById('guess-bar').classList.remove('show');
+  showBanner('banner-ok','✓ Balanced — look at the ruler to find W');
+}
+
+// ══════════════════════════════════════════
+//  LEVEL TRANSITIONS
+// ══════════════════════════════════════════
+function showLevelSplash(){
+  const def=LEVEL_DEFS[currentLevel];
+  const next=LEVEL_DEFS[currentLevel+1];
+  document.getElementById('splash-title').textContent=`Level ${def.num} complete!`;
+  document.getElementById('splash-desc').textContent=`Next up: Level ${next.num} — ${next.desc}`;
+  document.getElementById('level-splash').classList.add('show');
+}
+
+function startNextLevel(){
+  document.getElementById('level-splash').classList.remove('show');
+  currentLevel++; puzzlesDone=0;
+  startNewPuzzle();
+}
+
+function restartAll(){
+  document.getElementById('done-overlay').classList.remove('show');
+  currentLevel=0; puzzlesDone=0; totalSolved=0;
+  startNewPuzzle();
+}
+
+function startNewPuzzle(){
+  placedMasses=[]; revealed=false; tipped=false;
+  congratsShown=false; balancedFrames=0;
+  selectedToken=null; highlightTray(-1);
+  document.getElementById('congrats-flash').classList.remove('show');
+  document.getElementById('guess-bar').classList.remove('show');
+  document.getElementById('tipped-overlay').classList.remove('show');
+  generatePuzzle();
+  rebuildScene(); pauseSim(); updateUI(); updateTokenCounts();
+  updateLevelUI();
+  updateTrayLabel('1. Pick weight');
+  hideBanner('banner-ok');
+  showBanner('banner-hint', LEVEL_DEFS[currentLevel].desc);
+}
+
+// ══════════════════════════════════════════
+//  TIPPED DETECTION
+// ══════════════════════════════════════════
+function checkTipped(){
+  if(!rulerBody||tipped||!running) return;
+  if(Math.abs(rulerBody.angle)>TIP_ANGLE){
+    tipped=true; pauseSim();
+    document.getElementById('tipped-overlay').classList.add('show');
+  }
+}
+
+// ══════════════════════════════════════════
+//  CONFETTI
+// ══════════════════════════════════════════
+let confettiParticles = [];
+const CONFETTI_COLORS = ['#f77e9d','#4a7fc1','#4a9e6e','#e07b39','#7c5cbf','#f0b840'];
+
+function fireConfetti() {
+  const W = canvasEl.width, H = canvasEl.height;
+  const originX = W / 2, originY = H * 0.35;
+  for (let i = 0; i < 70; i++) {
+    const angle = (Math.random() * Math.PI) - Math.PI / 2 - Math.PI/4; // upward spread
+    const speed = 4 + Math.random() * 6;
+    confettiParticles.push({
+      x: originX, y: originY,
+      vx: Math.cos(angle) * speed * (Math.random() < 0.5 ? 1 : -1),
+      vy: Math.sin(angle) * speed - 2,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.3,
+      size: 4 + Math.random() * 5,
+      color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+      life: 1,
+      shape: Math.random() < 0.5 ? 'rect' : 'circle'
+    });
+  }
+}
+
+function updateAndDrawConfetti() {
+  if (confettiParticles.length === 0) return;
+  const gravity = 0.25, drag = 0.99;
+  confettiParticles = confettiParticles.filter(p => p.life > 0);
+  confettiParticles.forEach(p => {
+    p.vx *= drag; p.vy += gravity;
+    p.x += p.vx; p.y += p.vy;
+    p.rot += p.vrot;
+    p.life -= 0.012;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.fillStyle = p.color;
+    if (p.shape === 'rect') {
+      ctx.fillRect(-p.size/2, -p.size/3, p.size, p.size*0.6);
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, p.size/2, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+}
+
+// ══════════════════════════════════════════
+//  DRAW
+// ══════════════════════════════════════════
+function draw(){
+  const W=canvasEl.width, H=canvasEl.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.globalAlpha=1; ctx.setLineDash([]);
+  if(!rulerBody) return;
+
+  const pivotX=W/2, pivotY=H*0.50;
+  const angle=rulerBody.angle;
+  const {acw,cw,balanced}=getMoments();
+  const rulerHalfPx=RULER_LEN/2;
+
+  // Pivot stand
+  ctx.save(); ctx.translate(pivotX,pivotY);
+  ctx.fillStyle='#d4d0c8'; ctx.strokeStyle='#b5a898'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(20,34); ctx.lineTo(-20,34); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#e8e6e1'; ctx.fillRect(-28,34,56,9);
+  ctx.strokeStyle='#b5a898'; ctx.strokeRect(-28,34,56,9);
+  ctx.restore();
+
+  // Ruler — draws 0-100 cm, pivot at 50 cm mark
+  const rulerColor = (balanced && running) ? '#4a9e6e' : '#4a7fc1';
+  ctx.save(); ctx.translate(pivotX,pivotY); ctx.rotate(angle);
+  ctx.fillStyle=rulerColor+'cc'; ctx.strokeStyle=rulerColor; ctx.lineWidth=1.8;
+  ctx.beginPath(); ctx.roundRect(-RULER_LEN/2,-RULER_H/2,RULER_LEN,RULER_H,3);
+  ctx.fill(); ctx.stroke();
+
+  // Tick marks — 0 to 100 cm, pivot=50 in centre
+  ctx.strokeStyle='rgba(44,40,37,.35)'; ctx.lineWidth=1;
+  for (let cm=0; cm<=100; cm+=5) {
+    const px = (cm - PIVOT_CM) * CM_TO_PX;
+    const tkH = cm%10===0 ? 7 : 4;
+    ctx.beginPath(); ctx.moveTo(px, RULER_H/2); ctx.lineTo(px, RULER_H/2+tkH); ctx.stroke();
+    if (cm%10===0) {
+      ctx.fillStyle = cm===PIVOT_CM ? 'rgba(44,40,37,.5)' : 'rgba(44,40,37,.7)';
+      ctx.font = cm===PIVOT_CM ? '600 8px "DM Sans",sans-serif' : '500 8px "DM Sans",sans-serif';
+      ctx.textAlign='center';
+      ctx.fillText(cm, px, RULER_H/2+tkH+9);
+    }
+  }
+
+  // Pivot dot
+  ctx.fillStyle='#fff'; ctx.strokeStyle=rulerColor; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(0,0,5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  // Drop zone (right side only, when paused and token selected)
+  if(selectedToken!==null&&!running){
+    ctx.save(); ctx.translate(pivotX,pivotY); ctx.rotate(angle);
+    ctx.fillStyle='rgba(74,127,193,.10)'; ctx.strokeStyle='rgba(74,127,193,.40)';
+    ctx.lineWidth=1.5; ctx.setLineDash([5,4]);
+    // Right side: from 55cm to 95cm in local coords
+    const x1=(55-PIVOT_CM)*CM_TO_PX, x2=(95-PIVOT_CM)*CM_TO_PX;
+    ctx.beginPath(); ctx.rect(x1,-RULER_H/2-WGT_SZ-WGT_GAP-2,x2-x1,WGT_SZ+WGT_GAP+RULER_H);
+    ctx.fill(); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+  }
+
+  // Mystery mass
+  if(massBodyMap.has('mystery'))
+    drawWeight(pivotX,pivotY,angle,(mysteryDistCm-PIVOT_CM)*CM_TO_PX,mysteryKg,'#2c2825',revealed?`${mysteryN} N`:'W = ?',true);
+
+  // Placed masses
+  placedMasses.forEach(m=>drawWeight(pivotX,pivotY,angle,(m.distCm-PIVOT_CM)*CM_TO_PX,m.kg,m.color,m.label,false));
+  placedMasses.forEach(m=>drawDistLabel(pivotX,pivotY,angle,m));
+
+  // Draw Release/Pause button below the pivot stand on canvas
+  drawPlayButton(pivotX, pivotY + 80, running);
+
+  // Confetti renders on top of everything
+  updateAndDrawConfetti();
+}
+
+function drawPlayButton(cx, cy, isRunning) {
+  const label  = isRunning ? 'Pause' : 'Release';
+  const color  = isRunning ? '#9a9189' : '#d45f7f';
+  const bg     = isRunning ? '#f2f0ec' : '#fef0f4';
+  const border = isRunning ? '#b5a898' : '#f77e9d';
+  const w = 110, h = 36, r = 18;
+
+  ctx.save();
+
+  // Pill background
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(cx - w/2, cy - h/2, w, h, r);
+  ctx.fill();
+  ctx.stroke();
+
+  // Icon + label
+  ctx.fillStyle = color;
+  ctx.font = '600 13px "DM Sans",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (isRunning) {
+    // Pause icon ▐▌
+    const ix = cx - 30, iy = cy;
+    ctx.fillRect(ix - 5, iy - 6, 4, 12);
+    ctx.fillRect(ix + 1, iy - 6, 4, 12);
+    ctx.fillText('Pause', cx + 8, cy);
+  } else {
+    // Play icon ▶
+    const ix = cx - 32, iy = cy;
+    ctx.beginPath();
+    ctx.moveTo(ix, iy - 6);
+    ctx.lineTo(ix + 10, iy);
+    ctx.lineTo(ix, iy + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillText('Release', cx + 8, cy);
+  }
+
+  ctx.restore();
+}
+
+function drawWeight(pivotX,pivotY,angle,localX,kg,color,label,isMystery){
+  const sz=isMystery?WGT_SZ+8:WGT_SZ;
+  const offY=-RULER_H/2-sz/2-WGT_GAP;
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  const wx=pivotX+localX*cos-offY*sin, wy=pivotY+localX*sin+offY*cos;
+  ctx.save(); ctx.translate(wx,wy); ctx.rotate(angle);
+  ctx.strokeStyle='rgba(44,40,37,.3)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(0,-sz/2); ctx.lineTo(0,-sz/2-WGT_GAP+1); ctx.stroke();
+  if(isMystery&&!revealed){ctx.fillStyle='#f2f0ec';ctx.strokeStyle='#9a9189';}
+  else{ctx.fillStyle=color+'dd';ctx.strokeStyle=color;ctx.shadowColor=color;ctx.shadowBlur=5;}
+  ctx.lineWidth=2;
+  ctx.beginPath(); ctx.roundRect(-sz/2,-sz/2,sz,sz,4); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur=0;
+  ctx.fillStyle=(isMystery&&!revealed)?'#9a9189':'#fff';
+  ctx.font=`${isMystery?'700':'600'} ${sz>32?'10':'9'}px "DM Sans",sans-serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(label,0,0);
+  const dotCol=(isMystery&&!revealed)?'rgba(154,145,137,0.7)':'rgba(255,255,255,0.85)';
+  ctx.strokeStyle=dotCol; ctx.fillStyle=dotCol; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(0,sz/2-4); ctx.lineTo(0,sz/2+5); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0,sz/2+5,2,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+function drawDistLabel(pivotX,pivotY,angle,m){
+  const offY=-RULER_H/2-WGT_SZ/2-WGT_GAP;
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  const lx=(m.distCm-PIVOT_CM)*CM_TO_PX;
+  const wx=pivotX+lx*cos-offY*sin, wy=pivotY+lx*sin+offY*cos;
+  ctx.save(); ctx.translate(wx,wy); ctx.rotate(angle);
+  ctx.fillStyle='rgba(44,40,37,.65)'; ctx.font='500 9px "DM Sans",sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='top';
+  ctx.fillText(`${m.distCm} cm`,0,WGT_SZ/2+4);
+  ctx.restore();
+}
+
+function drawMomentArcs(pivotX,pivotY,angle,acw,cw,balanced){
+  ctx.save(); ctx.translate(pivotX,pivotY); ctx.rotate(angle);
+  const r=52;
+  const acwCol=balanced?'#4a9e6e':'#c14a4a';
+  ctx.strokeStyle=acwCol; ctx.lineWidth=3; ctx.globalAlpha=.65;
+  ctx.beginPath(); ctx.arc(0,0,r,Math.PI+.35,Math.PI*1.82,false); ctx.stroke();
+  _arrowHead(r,Math.PI*1.82,true,acwCol);
+  ctx.globalAlpha=.85; ctx.font='600 11px "DM Sans",sans-serif';
+  ctx.fillStyle=acwCol; ctx.textAlign='center'; ctx.fillText(acw.toFixed(0),-r-16,4);
+  const cwCol=balanced?'#4a9e6e':'#e07b39';
+  ctx.strokeStyle=cwCol; ctx.lineWidth=3; ctx.globalAlpha=.65;
+  ctx.beginPath(); ctx.arc(0,0,r+9,-.35,-Math.PI*.82,true); ctx.stroke();
+  _arrowHead(r+9,-Math.PI*.82,false,cwCol);
+  ctx.globalAlpha=.85; ctx.fillStyle=cwCol; ctx.textAlign='center'; ctx.fillText(cw.toFixed(0),r+20,4);
+  ctx.globalAlpha=.4; ctx.fillStyle='#9a9189'; ctx.font='400 9px "DM Sans",sans-serif';
+  ctx.textAlign='center'; ctx.fillText('N cm',0,r+24);
+  ctx.globalAlpha=1; ctx.restore();
+}
+function _arrowHead(r,a,cw,col){
+  const hA=cw?a+Math.PI*.5:a-Math.PI*.5;
+  const ax=r*Math.cos(a),ay=r*Math.sin(a);
+  ctx.fillStyle=col; ctx.globalAlpha=.75;
+  ctx.beginPath(); ctx.moveTo(ax,ay);
+  ctx.lineTo(ax-8*Math.cos(hA-.4),ay-8*Math.sin(hA-.4));
+  ctx.lineTo(ax-8*Math.cos(hA+.4),ay-8*Math.sin(hA+.4));
+  ctx.closePath(); ctx.fill(); ctx.globalAlpha=1;
+}
+
+// ══════════════════════════════════════════
+//  LOOP
+// ══════════════════════════════════════════
+function loop(){
+  requestAnimationFrame(loop);
+  if(running){
+    Engine.update(engine,1000/60);
+    const {balanced}=getMoments();
+    if(balanced&&rulerBody){
+      if(!rulerBody.isStatic) Body.setStatic(rulerBody, true);
+      balancedFrames++;
+      if(balancedFrames===90&&!congratsShown){
+        congratsShown=true; totalSolved++;
+        showCongratsOverlay();
+      }
+    } else {
+      if(rulerBody&&rulerBody.isStatic) Body.setStatic(rulerBody, false);
+      balancedFrames=0;
+    }
+    checkTipped();
+  }
+  draw();
+}
+
+// ── Start ──────────────────────────────────
+setTimeout(()=>{
+  layoutAll();
+  startNewPuzzle();
+  requestAnimationFrame(loop);
+},80);
+</script>
+</body>
+</html>
