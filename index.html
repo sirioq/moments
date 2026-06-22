@@ -5,6 +5,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Moments Balance</title>
+<!-- Firebase -->
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+  import { getDatabase, ref, set, onValue, get } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBbjleVimHnfAcsl4w80OlOGDfriA5U0II",
+    authDomain: "moments-balance.firebaseapp.com",
+    databaseURL: "https://moments-balance-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "moments-balance",
+    storageBucket: "moments-balance.firebasestorage.app",
+    messagingSenderId: "435551912407",
+    appId: "1:435551912407:web:0b266cd505c954289d0b92",
+    measurementId: "G-FBJ1R2YXJ9"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db  = getDatabase(app);
+
+  // Expose to global scope for the rest of the script
+  window._fb = {
+    writeScore(classCode, studentName, data) {
+      const key = studentName.trim().toLowerCase().replace(/\s+/g,'_');
+      return set(ref(db, `classes/${classCode}/${key}`), {
+        name: studentName,
+        ...data,
+        updated: Date.now()
+      });
+    },
+    watchClass(classCode, cb) {
+      onValue(ref(db, `classes/${classCode}`), snap => cb(snap.val()));
+    },
+    async getClass(classCode) {
+      const snap = await get(ref(db, `classes/${classCode}`));
+      return snap.val();
+    }
+  };
+  window.dispatchEvent(new Event('firebase-ready'));
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display:ital@0;1&display=swap');
@@ -165,9 +204,187 @@ header h1{font-family:'DM Serif Display',serif;font-size:1.15rem;font-weight:400
 .done-card p{font-size:.84rem;color:var(--muted);line-height:1.55;margin-bottom:18px;}
 .done-card button{display:inline-flex;align-items:center;gap:6px;padding:11px 26px;border-radius:var(--radius);border:1.5px solid var(--accent);background:var(--accent-bg);color:var(--accent-dark);font-family:'DM Sans',sans-serif;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .15s;}
 .done-card button:hover{background:var(--accent);color:#fff;}
+
+/* ── Entry screen ── */
+#entry-screen {
+  position:fixed; inset:0; z-index:200;
+  background:var(--bg);
+  display:flex; align-items:center; justify-content:center;
+  padding:20px;
+}
+.entry-card {
+  background:var(--white); border:1px solid var(--border);
+  border-radius:16px; padding:32px 28px;
+  width:100%; max-width:340px;
+  box-shadow:var(--shadow-md); text-align:center;
+}
+.entry-logo {
+  width:52px; height:52px; background:var(--accent); border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:24px; margin:0 auto 12px;
+}
+.entry-card h1 {
+  font-family:'DM Serif Display',serif; font-size:1.5rem;
+  font-weight:400; margin-bottom:6px;
+}
+.entry-sub { font-size:.82rem; color:var(--muted); margin-bottom:22px; }
+.entry-field { text-align:left; margin-bottom:14px; }
+.entry-field label {
+  display:block; font-size:.72rem; font-weight:600;
+  color:var(--muted); margin-bottom:5px; letter-spacing:.04em;
+  text-transform:uppercase;
+}
+.entry-field input {
+  width:100%; height:44px; padding:0 13px;
+  border:1.5px solid var(--border); border-radius:var(--radius);
+  background:var(--soft); color:var(--text);
+  font-family:'DM Sans',sans-serif; font-size:1.05rem; font-weight:600;
+  outline:none; text-align:center; letter-spacing:.06em;
+  transition:border-color .15s, background .15s;
+}
+.entry-field input:focus { background:var(--white); border-color:var(--border-focus); }
+.entry-error { font-size:.8rem; color:var(--red); min-height:20px; margin-bottom:8px; }
+.entry-btn {
+  width:100%; height:44px; border-radius:var(--radius);
+  border:1.5px solid var(--accent); background:var(--accent);
+  color:#fff; font-family:'DM Sans',sans-serif; font-size:.95rem;
+  font-weight:600; cursor:pointer; transition:all .15s; margin-bottom:10px;
+}
+.entry-btn:hover { background:var(--accent-dark); border-color:var(--accent-dark); }
+.entry-teacher {
+  width:100%; height:38px; border-radius:var(--radius);
+  border:1.5px solid var(--border); background:var(--soft);
+  color:var(--muted); font-family:'DM Sans',sans-serif; font-size:.82rem;
+  font-weight:500; cursor:pointer; transition:all .15s;
+}
+.entry-teacher:hover { border-color:var(--border-focus); color:var(--text); }
+
+/* ── Leaderboard screen ── */
+#lb-screen {
+  position:fixed; inset:0; z-index:200;
+  background:var(--bg); display:none;
+  flex-direction:column;
+}
+#lb-header {
+  background:var(--white); border-bottom:1px solid var(--border);
+  padding:0 20px; height:58px;
+  display:flex; align-items:center; gap:12px; flex-shrink:0;
+}
+.lb-logo {
+  width:34px; height:34px; background:var(--accent); border-radius:50%;
+  display:flex; align-items:center; justify-content:center; font-size:16px;
+}
+#lb-title {
+  font-family:'DM Serif Display',serif; font-size:1.3rem; font-weight:400;
+}
+#lb-code-label {
+  font-size:.78rem; font-weight:700; color:var(--accent-dark);
+  background:var(--accent-bg); border:1px solid var(--accent-border);
+  border-radius:20px; padding:3px 12px;
+}
+.lb-spacer { flex:1; }
+.lb-btn {
+  height:34px; padding:0 14px; border-radius:var(--radius);
+  border:1.5px solid var(--border); background:var(--soft);
+  color:var(--muted); font-family:'DM Sans',sans-serif; font-size:.8rem;
+  font-weight:500; cursor:pointer; transition:all .15s;
+}
+.lb-btn:hover { border-color:var(--border-focus); color:var(--text); background:var(--white); }
+#lb-body { flex:1; overflow-y:auto; padding:20px; }
+#lb-table {
+  width:100%; border-collapse:collapse;
+  font-family:'DM Sans',sans-serif; font-size:.9rem;
+  background:var(--white); border-radius:var(--radius);
+  overflow:hidden; box-shadow:var(--shadow-sm);
+}
+#lb-table thead { background:var(--soft); }
+#lb-table th {
+  padding:12px 16px; text-align:left;
+  font-size:.68rem; font-weight:700; color:var(--muted);
+  text-transform:uppercase; letter-spacing:.08em;
+  border-bottom:1px solid var(--border);
+}
+#lb-table td {
+  padding:13px 16px; border-bottom:1px solid var(--soft);
+  font-size:.92rem;
+}
+#lb-table tbody tr:last-child td { border-bottom:none; }
+#lb-table tbody tr:hover { background:var(--soft); }
+.lb-rank { font-weight:700; color:var(--muted); font-size:.85rem; }
+.lb-rank.gold   { color:#c9a227; font-size:1.1rem; }
+.lb-rank.silver { color:#8a8a8a; font-size:1.05rem; }
+.lb-rank.bronze { color:#b06000; font-size:1rem; }
+.lb-name { font-weight:600; color:var(--text); }
+.lb-score { font-weight:700; color:var(--accent-dark); font-family:'DM Sans',sans-serif; }
+#lb-empty {
+  text-align:center; padding:60px 20px;
+  color:var(--muted); font-size:.9rem; display:none;
+}
+#lb-footer {
+  text-align:center; padding:10px;
+  font-size:.72rem; color:var(--muted);
+  border-top:1px solid var(--border); background:var(--white);
+  flex-shrink:0;
+}
 </style>
 </head>
 <body>
+
+<!-- ══════════════════════════════════════════
+     ENTRY SCREEN  (shown before the game)
+══════════════════════════════════════════ -->
+<div id="entry-screen">
+  <div class="entry-card">
+    <div class="entry-logo">⚖</div>
+    <h1>Moments Balance</h1>
+    <p class="entry-sub">Enter your class code and name to start</p>
+
+    <div class="entry-field">
+      <label>Class code</label>
+      <input id="entry-code" type="text" maxlength="6" placeholder="e.g. PHYS1"
+             autocomplete="off" autocapitalize="characters" spellcheck="false">
+    </div>
+    <div class="entry-field">
+      <label>Your name</label>
+      <input id="entry-name" type="text" maxlength="24" placeholder="e.g. Alex"
+             autocomplete="off" spellcheck="false">
+    </div>
+    <div id="entry-error" class="entry-error"></div>
+    <button class="entry-btn" onclick="entrySubmit()">Start playing →</button>
+    <button class="entry-teacher" onclick="showLeaderboard()">📊 Show leaderboard (teacher)</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     LEADERBOARD SCREEN
+══════════════════════════════════════════ -->
+<div id="lb-screen">
+  <div id="lb-header">
+    <div class="lb-logo">⚖</div>
+    <div id="lb-title">Leaderboard</div>
+    <div id="lb-code-label"></div>
+    <div class="lb-spacer"></div>
+    <button class="lb-btn" onclick="lbRefresh()">↻ Refresh</button>
+    <button class="lb-btn" onclick="showEntry()">← Back</button>
+  </div>
+  <div id="lb-body">
+    <table id="lb-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Level</th>
+          <th>Solved</th>
+          <th>Attempts</th>
+          <th>Score</th>
+        </tr>
+      </thead>
+      <tbody id="lb-tbody"></tbody>
+    </table>
+    <div id="lb-empty">No scores yet — waiting for students to play…</div>
+  </div>
+  <div id="lb-footer">Auto-refreshes every 15 seconds · Code: <span id="lb-footer-code"></span></div>
+</div>
 
 <header>
   <div class="logo">⚖</div>
@@ -1239,6 +1456,131 @@ setTimeout(()=>{
   startNewPuzzle();
   requestAnimationFrame(loop);
 },80);
+
+// ══════════════════════════════════════════
+//  ENTRY SCREEN & LEADERBOARD
+// ══════════════════════════════════════════
+let studentName  = '';
+let classCode    = '';
+let lbInterval   = null;
+let fbReady      = false;
+let totalAttempts = 0;   // counts how many times Release is pressed before success
+
+window.addEventListener('firebase-ready', () => { fbReady = true; });
+
+// Score object sent to Firebase
+function buildScore() {
+  return {
+    level:    currentLevel + 1,
+    solved:   totalSolved,
+    attempts: totalAttempts,
+    score:    calcScore(),
+  };
+}
+
+// Score formula: solved puzzles × level bonus, penalised by extra attempts
+function calcScore() {
+  const base     = totalSolved * 100;
+  const bonus    = currentLevel * 50;
+  const penalty  = Math.max(0, totalAttempts - totalSolved) * 5;
+  return Math.max(0, base + bonus - penalty);
+}
+
+function pushScore() {
+  if (!fbReady || !classCode || !studentName) return;
+  window._fb.writeScore(classCode, studentName, buildScore()).catch(()=>{});
+}
+
+// Hook into gameplay to track attempts and push scores
+const _origTogglePlay = togglePlay;
+window.togglePlay = function() {
+  if (!running) totalAttempts++; // counts each Release press
+  _origTogglePlay();
+};
+
+const _origNextPuzzle = nextPuzzle;
+window.nextPuzzle = function() {
+  _origNextPuzzle();
+  pushScore();
+};
+
+// Entry screen
+function entrySubmit() {
+  const code = document.getElementById('entry-code').value.trim().toUpperCase();
+  const name = document.getElementById('entry-name').value.trim();
+  const err  = document.getElementById('entry-error');
+  if (code.length < 2) { err.textContent = 'Please enter a class code.'; return; }
+  if (name.length < 1) { err.textContent = 'Please enter your name.'; return; }
+  err.textContent = '';
+  classCode   = code;
+  studentName = name;
+  document.getElementById('entry-screen').style.display = 'none';
+  pushScore(); // register student immediately
+}
+
+function showEntry() {
+  clearInterval(lbInterval);
+  document.getElementById('lb-screen').style.display   = 'none';
+  document.getElementById('entry-screen').style.display = 'flex';
+}
+
+// Leaderboard
+function showLeaderboard() {
+  const code = document.getElementById('entry-code').value.trim().toUpperCase();
+  const err  = document.getElementById('entry-error');
+  if (code.length < 2) { err.textContent = 'Enter the class code first.'; return; }
+  classCode = code;
+  document.getElementById('entry-screen').style.display = 'none';
+  document.getElementById('lb-screen').style.display    = 'flex';
+  document.getElementById('lb-code-label').textContent  = code;
+  document.getElementById('lb-footer-code').textContent = code;
+  lbRefresh();
+  lbInterval = setInterval(lbRefresh, 15000);
+}
+
+async function lbRefresh() {
+  if (!fbReady) { renderLb(null); return; }
+  const data = await window._fb.getClass(classCode).catch(()=>null);
+  renderLb(data);
+}
+
+function renderLb(data) {
+  const tbody = document.getElementById('lb-tbody');
+  const empty = document.getElementById('lb-empty');
+  tbody.innerHTML = '';
+  if (!data || Object.keys(data).length === 0) {
+    empty.style.display = 'block';
+    document.getElementById('lb-table').style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  document.getElementById('lb-table').style.display = '';
+
+  const rows = Object.values(data)
+    .sort((a, b) => (b.score||0) - (a.score||0));
+
+  const medals = ['🥇','🥈','🥉'];
+  const rankClass = ['gold','silver','bronze'];
+
+  rows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    const rank = i < 3
+      ? `<span class="lb-rank ${rankClass[i]}">${medals[i]}</span>`
+      : `<span class="lb-rank">${i+1}</span>`;
+    tr.innerHTML = `
+      <td>${rank}</td>
+      <td class="lb-name">${escHtml(r.name||'—')}</td>
+      <td>${r.level||1}</td>
+      <td>${r.solved||0}</td>
+      <td>${r.attempts||0}</td>
+      <td class="lb-score">${r.score||0}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
 </script>
 </body>
 </html>
