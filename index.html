@@ -434,8 +434,7 @@ header h1{font-family:'DM Serif Display',serif;font-size:1.15rem;font-weight:400
       </div>
       <div id="guess-feedback"></div>
       <div class="gb-btns">
-        <button class="gb-next" onclick="closeCongratsKeep()">Keep exploring</button>
-        <button class="gb-next primary" id="next-puzzle-btn" onclick="nextPuzzle()">Next puzzle</button>
+        <button class="gb-next primary" id="next-puzzle-btn" onclick="nextPuzzle()" style="display:none;">Next puzzle</button>
       </div>
     </div>
   </div>
@@ -1099,6 +1098,7 @@ function showGuessBar(){
   document.getElementById('guess-input').value='';
   document.getElementById('guess-feedback').textContent='';
   document.getElementById('guess-feedback').className='';
+  document.getElementById('next-puzzle-btn').style.display='none';
   updateLevelUI();
   document.getElementById('guess-bar').classList.add('show');
 }
@@ -1111,8 +1111,9 @@ function checkGuess(){
   if(Math.abs(raw-mysteryN)<=tol){
     fb.textContent=`✓ Correct! W = ${mysteryN} N`;
     fb.className='correct';
-    revealed = true;       // show the mystery weight's true label
+    revealed = true;
     fireConfetti();
+    document.getElementById('next-puzzle-btn').style.display='block';
   } else if(raw<mysteryN){
     fb.textContent='Too low — try again.';
     fb.className='wrong';
@@ -1125,6 +1126,7 @@ function checkGuess(){
 function nextPuzzle(){
   document.getElementById('guess-bar').classList.remove('show');
   puzzlesDone++;
+  pushScore(); // push with updated puzzlesDone before potentially changing level
   if(puzzlesDone>=PUZZLES_PER_LEVEL){
     if(currentLevel>=LEVEL_DEFS.length-1){
       document.getElementById('done-overlay').classList.add('show');
@@ -1134,11 +1136,6 @@ function nextPuzzle(){
   } else {
     startNewPuzzle();
   }
-}
-
-function closeCongratsKeep(){
-  document.getElementById('guess-bar').classList.remove('show');
-  showBanner('banner-ok','✓ Balanced — look at the ruler to find W');
 }
 
 // ══════════════════════════════════════════
@@ -1471,7 +1468,7 @@ window.addEventListener('firebase-ready', () => { fbReady = true; });
 // Score object sent to Firebase
 function buildScore() {
   return {
-    level:    currentLevel + 1,
+    level:    currentLevel + 1,  // 1-indexed level number
     solved:   totalSolved,
     attempts: totalAttempts,
     score:    calcScore(),
@@ -1480,9 +1477,9 @@ function buildScore() {
 
 // Score formula: solved puzzles × level bonus, penalised by extra attempts
 function calcScore() {
-  const base     = totalSolved * 100;
-  const bonus    = currentLevel * 50;
-  const penalty  = Math.max(0, totalAttempts - totalSolved) * 5;
+  const base    = totalSolved * 100;
+  const bonus   = currentLevel * 50;
+  const penalty = Math.max(0, totalAttempts - totalSolved) * 5;
   return Math.max(0, base + bonus - penalty);
 }
 
@@ -1491,17 +1488,18 @@ function pushScore() {
   window._fb.writeScore(classCode, studentName, buildScore()).catch(()=>{});
 }
 
-// Hook into gameplay to track attempts and push scores
+// Hook into gameplay to track Release presses as attempts
 const _origTogglePlay = togglePlay;
 window.togglePlay = function() {
-  if (!running) totalAttempts++; // counts each Release press
+  if (!running) totalAttempts++;
   _origTogglePlay();
 };
 
-const _origNextPuzzle = nextPuzzle;
-window.nextPuzzle = function() {
-  _origNextPuzzle();
-  pushScore();
+// Override nextPuzzle and startNextLevel to always push after state changes
+const _origStartNextLevel = startNextLevel;
+window.startNextLevel = function() {
+  _origStartNextLevel();
+  pushScore(); // push again now currentLevel has incremented
 };
 
 // Entry screen
