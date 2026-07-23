@@ -1432,8 +1432,19 @@ function loop(){
     Engine.update(engine,1000/60);
     const {balanced}=getMoments();
     if(balanced&&rulerBody){
-      if(!rulerBody.isStatic) Body.setStatic(rulerBody, true);
       balancedFrames++;
+
+      if(balancedFrames <= 30) {
+        // Brief dramatic pause — hold position, don't move yet
+        Body.setAngularVelocity(rulerBody, 0);
+        Body.setVelocity(rulerBody, {x:0, y:0});
+      } else {
+        // Spring back towards level — gentle restoring force
+        const restoreSpeed = 0.025;
+        Body.setAngularVelocity(rulerBody, -rulerBody.angle * restoreSpeed);
+        Body.setVelocity(rulerBody, {x:0, y:0});
+      }
+
       if(balancedFrames===90&&!congratsShown){
         congratsShown=true; totalSolved++;
         showCongratsOverlay();
