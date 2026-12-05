@@ -8,7 +8,7 @@
 <!-- Firebase -->
 <script type="module">
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-  import { getDatabase, ref, set, onValue, get } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+  import { getDatabase, ref, set, remove, onValue, get } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 
   const firebaseConfig = {
     apiKey: "AIzaSyBbjleVimHnfAcsl4w80OlOGDfriA5U0II",
@@ -40,6 +40,21 @@
     async getClass(classCode) {
       const snap = await get(ref(db, `classes/${classCode}`));
       return snap.val();
+    },
+    // Delete one class and all of its student scores
+    clearClass(classCode) {
+      return remove(ref(db, `classes/${classCode}`));
+    },
+    // Delete every class (except keepCode) with no activity in the last maxAgeMs
+    async sweepOldClasses(keepCode, maxAgeMs) {
+      const all = (await get(ref(db, 'classes'))).val() || {};
+      const cutoff = Date.now() - maxAgeMs;
+      for (const [code, students] of Object.entries(all)) {
+        if (code === keepCode) continue;
+        let last = 0;
+        Object.values(students || {}).forEach(r => { last = Math.max(last, (r && r.updated) || 0); });
+        if (last < cutoff) await remove(ref(db, `classes/${code}`));
+      }
     }
   };
   window.dispatchEvent(new Event('firebase-ready'));
@@ -365,6 +380,7 @@ header h1{font-family:'DM Serif Display',serif;font-size:1.15rem;font-weight:400
     <div id="lb-code-label"></div>
     <div class="lb-spacer"></div>
     <button class="lb-btn" onclick="lbRefresh()">↻ Refresh</button>
+    <button class="lb-btn" onclick="clearClassData()">🗑 Clear class</button>
     <button class="lb-btn" onclick="showEntry()">← Back</button>
   </div>
   <div id="lb-body">
@@ -1513,6 +1529,24 @@ window.startNextLevel = function() {
   pushScore(); // push again now currentLevel has incremented
 };
 
+// Automatic cleanup: delete classes idle for 24 hours (at most once an hour per browser)
+function maybeSweep() {
+  if (!fbReady) return;
+  try {
+    const last = Number(localStorage.getItem('moments-last-sweep') || 0);
+    if (Date.now() - last < 60 * 60 * 1000) return;
+    localStorage.setItem('moments-last-sweep', String(Date.now()));
+  } catch (e) {}
+  window._fb.sweepOldClasses(classCode, 24 * 60 * 60 * 1000).catch(()=>{});
+}
+
+// Manual cleanup from the leaderboard screen
+async function clearClassData() {
+  if (!confirm('Delete all scores for class ' + classCode + '? This cannot be undone.')) return;
+  try { await window._fb.clearClass(classCode); } catch (e) { alert('Could not delete the class data.'); return; }
+  showEntry();
+}
+
 // Entry screen
 function entrySubmit() {
   const code = document.getElementById('entry-code').value.trim().toUpperCase();
@@ -1525,6 +1559,7 @@ function entrySubmit() {
   studentName = name;
   document.getElementById('entry-screen').style.display = 'none';
   pushScore(); // register student immediately
+  maybeSweep();
 }
 
 function showEntry() {
@@ -1545,6 +1580,7 @@ function showLeaderboard() {
   document.getElementById('lb-footer-code').textContent = code;
   lbRefresh();
   lbInterval = setInterval(lbRefresh, 15000);
+  maybeSweep();
 }
 
 async function lbRefresh() {
